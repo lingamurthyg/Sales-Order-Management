@@ -3,12 +3,13 @@ package com.legacy.sales.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.legacy.sales.model.SalesOrder;
 import com.legacy.sales.service.SalesOrderService;
-import org.apache.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.List;
@@ -26,7 +27,7 @@ import java.util.List;
 @RequestMapping("/orders")
 public class SalesOrderController {
     
-    private static final Logger logger = Logger.getLogger(SalesOrderController.class);
+    private static final Logger logger = LoggerFactory.getLogger(SalesOrderController.class);
     
     private final SalesOrderService orderService;
     private final ObjectMapper objectMapper;

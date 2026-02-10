@@ -3,13 +3,15 @@ package com.legacy.sales.service;
 import com.legacy.sales.dao.SalesOrderDAO;
 import com.legacy.sales.model.SalesOrder;
 import com.legacy.sales.util.FileLogger;
-import org.apache.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.*;
 import java.math.BigDecimal;
 import java.sql.SQLException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.List;
 import java.util.Properties;
@@ -25,19 +27,19 @@ import java.util.Properties;
 @Service
 public class SalesOrderService {
     
-    private static final Logger logger = Logger.getLogger(SalesOrderService.class);
-    
+    private static final Logger logger = LoggerFactory.getLogger(SalesOrderService.class);
+
     private final SalesOrderDAO orderDAO;
-    
+
     // SUSTAINABILITY ISSUE: Shared mutable state - not thread-safe
     private static int orderCounter = 0;
-    
+
     // CLOUD BLOCKER: Local file system dependency
     private static final String EXPORT_PATH = "C:\\exports\\orders\\";
     private static final String ARCHIVE_PATH = "D:\\archive\\sales_orders\\";
-    
-    // SUSTAINABILITY: Non-thread-safe date formatter
-    private SimpleDateFormat dateFormatter = new SimpleDateFormat("yyyy-MM-dd");
+
+    // Thread-safe date formatter using Java 8+ DateTimeFormatter
+    private static final DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     
     public SalesOrderService(SalesOrderDAO orderDAO) {
         this.orderDAO = orderDAO;
@@ -88,14 +90,12 @@ public class SalesOrderService {
      * CONTAINERIZATION BLOCKER: Hardcoded paths
      */
     private void logOrderToFile(SalesOrder order) {
-        File logFile = new File(EXPORT_PATH + "orders_" + 
-                               dateFormatter.format(new Date()) + ".log");
-        
-        try {
-            // SUSTAINABILITY: Inefficient file I/O
-            FileWriter writer = new FileWriter(logFile, true);
+        File logFile = new File(EXPORT_PATH + "orders_" +
+                               dateFormatter.format(LocalDateTime.now()) + ".log");
+
+        try (FileWriter writer = new FileWriter(logFile, true)) {
+            // Using try-with-resources for proper resource management
             writer.write(order.toString() + "\n");
-            writer.close();
         } catch (IOException e) {
             logger.error("Failed to log order to file", e);
             // SUSTAINABILITY: Swallowing exception
@@ -178,7 +178,7 @@ public class SalesOrderService {
                 processOrder(order);
                 
                 // CLOUD BLOCKER: File-based state tracking
-                markOrderAsProcessed(order);
+                markOrderAsProcessed(order.getOrderNumber());
                 
             } catch (Exception e) {
                 logger.error("Failed to process order: " + order.getOrderNumber(), e);
@@ -266,10 +266,13 @@ public class SalesOrderService {
             
             // Write data
             for (SalesOrder order : orders) {
+                String formattedDate = order.getOrderDate() != null
+                    ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(order.getOrderDate())
+                    : "";
                 writer.printf("%s,%d,%s,%s,%s%n",
                     order.getOrderNumber(),
                     order.getCustomerId(),
-                    dateFormatter.format(order.getOrderDate()),
+                    formattedDate,
                     order.getOrderStatus(),
                     order.getTotalAmount().toString());
             }

@@ -1,0 +1,9 @@
+/modernize-data/studio-data/TNT1001/APP1016/transformed-code/8/studio-workspace/Backend Services/src/main/java/com/legacy/sales/config/DatabaseConfig.java
+/modernize-data/studio-data/TNT1001/APP1016/transformed-code/8/studio-workspace/Backend Services/src/main/java/com/legacy/sales/controller/SalesOrderController.java
+/modernize-data/studio-data/TNT1001/APP1016/transformed-code/8/studio-workspace/Backend Services/src/main/java/com/legacy/sales/dao/SalesOrderDAO.java
+/modernize-data/studio-data/TNT1001/APP1016/transformed-code/8/studio-workspace/Backend Services/src/main/java/com/legacy/sales/model/Customer.java
+/modernize-data/studio-data/TNT1001/APP1016/transformed-code/8/studio-workspace/Backend Services/src/main/java/com/legacy/sales/model/OrderItem.java
+/modernize-data/studio-data/TNT1001/APP1016/transformed-code/8/studio-workspace/Backend Services/src/main/java/com/legacy/sales/model/SalesOrder.java
+/modernize-data/studio-data/TNT1001/APP1016/transformed-code/8/studio-workspace/Backend Services/src/main/java/com/legacy/sales/security/AuthenticationFilter.java
+/modernize-data/studio-data/TNT1001/APP1016/transformed-code/8/studio-workspace/Backend Services/src/main/java/com/legacy/sales/service/SalesOrderService.java
+/modernize-data/studio-data/TNT1001/APP1016/transformed-code/8/studio-workspace/Backend Services/src/main/java/com/legacy/sales/util/FileLogger.java

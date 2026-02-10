@@ -1,0 +1,10 @@
+com/legacy/sales/model/Customer.class
+com/legacy/sales/dao/SalesOrderDAO.class
+com/legacy/sales/dao/SalesOrderDAO$SalesOrderRowMapper.class
+com/legacy/sales/util/FileLogger.class
+com/legacy/sales/security/AuthenticationFilter.class
+com/legacy/sales/service/SalesOrderService.class
+com/legacy/sales/controller/SalesOrderController.class
+com/legacy/sales/model/SalesOrder.class
+com/legacy/sales/config/DatabaseConfig.class
+com/legacy/sales/model/OrderItem.class

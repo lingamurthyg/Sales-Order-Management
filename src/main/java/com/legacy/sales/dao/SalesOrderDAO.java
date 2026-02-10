@@ -1,7 +1,8 @@
 package com.legacy.sales.dao;
 
 import com.legacy.sales.model.SalesOrder;
-import org.apache.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -21,7 +22,7 @@ import java.util.List;
 @Repository
 public class SalesOrderDAO {
     
-    private static final Logger logger = Logger.getLogger(SalesOrderDAO.class);
+    private static final Logger logger = LoggerFactory.getLogger(SalesOrderDAO.class);
     
     private final JdbcTemplate jdbcTemplate;
     

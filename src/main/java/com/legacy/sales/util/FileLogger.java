@@ -1,11 +1,15 @@
 package com.legacy.sales.util;
 
-import org.apache.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.*;
 import java.net.ServerSocket;
 import java.security.MessageDigest;
-import java.text.SimpleDateFormat;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.Random;
 
@@ -19,14 +23,14 @@ import java.util.Random;
  */
 public class FileLogger {
     
-    private static final Logger logger = Logger.getLogger(FileLogger.class);
-    
+    private static final Logger logger = LoggerFactory.getLogger(FileLogger.class);
+
     // CLOUD BLOCKER: Hardcoded file paths
     private static final String LOG_DIR = "C:\\logs\\sales-app\\";
     private static final String TEMP_DIR = "C:\\temp\\";
-    
-    // SUSTAINABILITY: Not thread-safe
-    private static SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+
+    // Thread-safe date formatter using Java 8+ DateTimeFormatter
+    private static final DateTimeFormatter sdf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     
     // CLOUD BLOCKER: Fixed port for inter-process communication
     private static final int IPC_PORT = 9876;
@@ -37,53 +41,53 @@ public class FileLogger {
      */
     public static void log(String message) {
         File logFile = new File(LOG_DIR + "application.log");
-        
+
         try {
             // SUSTAINABILITY: Creates directory if not exists - may fail in containers
             logFile.getParentFile().mkdirs();
-            
-            // SUSTAINABILITY: Resource leak - FileWriter not closed properly
-            FileWriter writer = new FileWriter(logFile, true);
-            writer.write(sdf.format(new Date()) + " - " + message + "\n");
-            writer.flush();
-            // RESOURCE LEAK: writer not closed
-            
+
+            // Using try-with-resources to properly close FileWriter
+            try (FileWriter writer = new FileWriter(logFile, true)) {
+                writer.write(sdf.format(LocalDateTime.now()) + " - " + message + "\n");
+                writer.flush();
+            }
+
         } catch (IOException e) {
             System.err.println("Failed to write log: " + e.getMessage());
         }
     }
     
     /**
-     * SECURITY ISSUE: Weak hashing algorithm (MD5)
-     * SECURITY ISSUE: No salt
+     * Updated to use SHA-256 instead of MD5
+     * Note: For production use, consider using bcrypt or Argon2
      */
     public static String hashPassword(String password) {
         try {
-            // SECURITY: MD5 is cryptographically broken
-            MessageDigest md = MessageDigest.getInstance("MD5");
+            // Using SHA-256 instead of MD5
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] hash = md.digest(password.getBytes());
-            
+
             StringBuilder hexString = new StringBuilder();
             for (byte b : hash) {
                 String hex = Integer.toHexString(0xff & b);
                 if (hex.length() == 1) hexString.append('0');
                 hexString.append(hex);
             }
-            
+
             return hexString.toString();
-            
-        } catch (Exception e) {
+
+        } catch (NoSuchAlgorithmException e) {
             logger.error("Hash failed", e);
             return null;
         }
     }
     
     /**
-     * SECURITY ISSUE: Predictable random number generation
+     * Updated to use SecureRandom for cryptographically secure random generation
      */
     public static String generateSessionId() {
-        // SECURITY: java.util.Random is not cryptographically secure
-        Random random = new Random();
+        // Using SecureRandom for cryptographically secure random generation
+        SecureRandom random = new SecureRandom();
         return "SESSION-" + random.nextInt(999999);
     }
     
@@ -112,22 +116,21 @@ public class FileLogger {
     }
     
     /**
-     * SUSTAINABILITY: Inefficient file reading
-     * RESOURCE LEAK: Streams not properly closed
+     * Updated with try-with-resources for proper resource management
      */
     public static String readFile(String filePath) throws IOException {
-        // SUSTAINABILITY: Reads entire file into memory
-        FileInputStream fis = new FileInputStream(filePath);
-        BufferedReader reader = new BufferedReader(new InputStreamReader(fis));
-        
+        // Using try-with-resources to automatically close streams
         StringBuilder content = new StringBuilder();
-        String line;
-        
-        while ((line = reader.readLine()) != null) {
-            content.append(line).append("\n");
+
+        try (FileInputStream fis = new FileInputStream(filePath);
+             BufferedReader reader = new BufferedReader(new InputStreamReader(fis))) {
+
+            String line;
+            while ((line = reader.readLine()) != null) {
+                content.append(line).append("\n");
+            }
         }
-        
-        // RESOURCE LEAK: reader and fis not closed in finally block
+
         return content.toString();
     }
     

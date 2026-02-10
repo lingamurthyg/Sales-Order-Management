@@ -1,13 +1,14 @@
 package com.legacy.sales.config;
 
-import com.mchange.v2.c3p0.ComboPooledDataSource;
-import org.apache.log4j.Logger;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
-import java.beans.PropertyVetoException;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Properties;
@@ -24,55 +25,51 @@ import java.util.Properties;
 @Configuration
 public class DatabaseConfig {
     
-    private static final Logger logger = Logger.getLogger(DatabaseConfig.class);
-    
+    private static final Logger logger = LoggerFactory.getLogger(DatabaseConfig.class);
+
     // SECURITY ISSUE: Hardcoded database credentials
     private static final String DB_HOST = "localhost";
     private static final String DB_PORT = "1433";
     private static final String DB_NAME = "SalesOrderDB";
     private static final String DB_USER = "sa";
     private static final String DB_PASSWORD = "Admin123!"; // Hardcoded password!
-    
+
     // CLOUD BLOCKER: Hardcoded local file path
     private static final String CONFIG_FILE_PATH = "C:\\apps\\sales-order\\config\\database.properties";
-    
+
     @Bean
-    public DataSource dataSource() throws PropertyVetoException {
-        // PORTABILITY BLOCKER: C3P0 instead of HikariCP or cloud-native solution
-        ComboPooledDataSource dataSource = new ComboPooledDataSource();
-        
+    public DataSource dataSource() {
+        // Using HikariCP - modern, high-performance connection pool
+        HikariConfig config = new HikariConfig();
+
         try {
             // CLOUD BLOCKER: Reading from local file system
             Properties props = loadPropertiesFromFile(CONFIG_FILE_PATH);
-            
-            String jdbcUrl = props.getProperty("db.url", 
-                "jdbc:sqlserver://" + DB_HOST + ":" + DB_PORT + 
-                ";databaseName=" + DB_NAME + ";integratedSecurity=false");
-            
-            dataSource.setDriverClass("com.microsoft.sqlserver.jdbc.SQLServerDriver");
-            dataSource.setJdbcUrl(jdbcUrl);
-            dataSource.setUser(props.getProperty("db.user", DB_USER));
-            dataSource.setPassword(props.getProperty("db.password", DB_PASSWORD));
-            
-            // SUSTAINABILITY ISSUE: Non-optimal connection pool settings
-            dataSource.setMinPoolSize(10); // Too high for idle
-            dataSource.setMaxPoolSize(100); // No dynamic scaling
-            dataSource.setAcquireIncrement(5);
-            dataSource.setMaxIdleTime(300);
-            
-            // CLOUD BLOCKER: No timeout configurations for cloud resilience
-            dataSource.setCheckoutTimeout(30000);
-            
-            logger.info("Database connection pool initialized");
-            
+
+            String jdbcUrl = props.getProperty("db.url",
+                "jdbc:sqlserver://" + DB_HOST + ":" + DB_PORT +
+                ";databaseName=" + DB_NAME + ";integratedSecurity=false;encrypt=true;trustServerCertificate=true");
+
+            config.setJdbcUrl(jdbcUrl);
+            config.setUsername(props.getProperty("db.user", DB_USER));
+            config.setPassword(props.getProperty("db.password", DB_PASSWORD));
+            config.setDriverClassName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+
+            // Optimized connection pool settings for HikariCP
+            config.setMinimumIdle(5);
+            config.setMaximumPoolSize(20);
+            config.setConnectionTimeout(30000);
+            config.setIdleTimeout(600000);
+            config.setMaxLifetime(1800000);
+
+            logger.info("HikariCP connection pool initialized");
+
         } catch (Exception e) {
             logger.error("Failed to configure datasource", e);
-            // SECURITY ISSUE: Logging sensitive information
-            logger.error("Connection string: jdbc:sqlserver://" + DB_HOST + ":" + DB_PORT);
             throw new RuntimeException("Database configuration failed", e);
         }
-        
-        return dataSource;
+
+        return new HikariDataSource(config);
     }
     
     @Bean
@@ -86,10 +83,8 @@ public class DatabaseConfig {
      */
     private Properties loadPropertiesFromFile(String filePath) {
         Properties props = new Properties();
-        try {
-            FileInputStream fis = new FileInputStream(filePath);
+        try (FileInputStream fis = new FileInputStream(filePath)) {
             props.load(fis);
-            fis.close();
         } catch (IOException e) {
             logger.warn("Could not load properties file: " + filePath);
             // Fallback to defaults - but this won't work in containers!
