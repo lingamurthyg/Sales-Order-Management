@@ -1,25 +1,15 @@
 -- Sales Order Management System Database Schema
--- MSSQL Server Specific Implementation
+-- PostgreSQL Implementation
 
--- PORTABILITY BLOCKER: MSSQL-specific syntax and features
+-- Create database (run separately as postgres superuser)
+-- CREATE DATABASE salesorderdb;
 
-USE master;
-GO
+-- Connect to database
+-- \c salesorderdb;
 
--- Create database
-IF NOT EXISTS (SELECT * FROM sys.databases WHERE name = 'SalesOrderDB')
-BEGIN
-    CREATE DATABASE SalesOrderDB;
-END
-GO
-
-USE SalesOrderDB;
-GO
-
--- PORTABILITY BLOCKER: MSSQL-specific identity syntax
 -- Customers Table
 CREATE TABLE customers (
-    customer_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    customer_id BIGSERIAL PRIMARY KEY,
     customer_code VARCHAR(20) NOT NULL UNIQUE,
     company_name VARCHAR(200) NOT NULL,
     contact_name VARCHAR(100),
@@ -32,33 +22,33 @@ CREATE TABLE customers (
     country VARCHAR(50),
     credit_limit DECIMAL(18,2),
     account_status VARCHAR(20) DEFAULT 'ACTIVE',
-    created_date DATETIME2 DEFAULT GETDATE(), -- MSSQL-specific
-    modified_date DATETIME2 DEFAULT GETDATE()
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    modified_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- CLOUD BLOCKER: No partitioning strategy for large tables
 -- Sales Orders Table
 CREATE TABLE sales_orders (
-    order_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    order_id BIGSERIAL PRIMARY KEY,
     order_number VARCHAR(50) NOT NULL UNIQUE,
     customer_id BIGINT NOT NULL,
-    order_date DATETIME2 DEFAULT GETDATE(),
+    order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     order_status VARCHAR(20) DEFAULT 'PENDING',
     total_amount DECIMAL(18,2) NOT NULL,
     shipping_address VARCHAR(500),
     billing_address VARCHAR(500),
     payment_method VARCHAR(50),
-    created_date DATETIME2 DEFAULT GETDATE(),
-    modified_date DATETIME2 DEFAULT GETDATE(),
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    modified_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     created_by VARCHAR(50),
     modified_by VARCHAR(50),
-    CONSTRAINT FK_orders_customers FOREIGN KEY (customer_id) 
+    CONSTRAINT fk_orders_customers FOREIGN KEY (customer_id)
         REFERENCES customers(customer_id)
 );
 
 -- Order Items Table
 CREATE TABLE order_items (
-    item_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    item_id BIGSERIAL PRIMARY KEY,
     order_id BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
     product_code VARCHAR(50),
@@ -68,13 +58,13 @@ CREATE TABLE order_items (
     discount DECIMAL(18,2) DEFAULT 0.00,
     line_total DECIMAL(18,2) NOT NULL,
     tax_rate DECIMAL(5,2),
-    CONSTRAINT FK_items_orders FOREIGN KEY (order_id) 
+    CONSTRAINT fk_items_orders FOREIGN KEY (order_id)
         REFERENCES sales_orders(order_id) ON DELETE CASCADE
 );
 
 -- Products Table
 CREATE TABLE products (
-    product_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    product_id BIGSERIAL PRIMARY KEY,
     product_code VARCHAR(50) NOT NULL UNIQUE,
     product_name VARCHAR(200) NOT NULL,
     description TEXT,
@@ -82,70 +72,96 @@ CREATE TABLE products (
     unit_price DECIMAL(18,2) NOT NULL,
     stock_quantity INT DEFAULT 0,
     reorder_level INT DEFAULT 10,
-    is_active BIT DEFAULT 1, -- MSSQL-specific BIT type
-    created_date DATETIME2 DEFAULT GETDATE(),
-    modified_date DATETIME2 DEFAULT GETDATE()
+    is_active BOOLEAN DEFAULT true,
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    modified_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- SUSTAINABILITY ISSUE: No proper audit trail table
 -- User audit stored in application logs instead
 
--- PORTABILITY BLOCKER: MSSQL-specific stored procedure syntax
-GO
-CREATE PROCEDURE sp_GetOrdersByCustomer
-    @customer_id BIGINT
-AS
+-- PostgreSQL stored function to get orders by customer
+CREATE OR REPLACE FUNCTION sp_get_orders_by_customer(p_customer_id BIGINT)
+RETURNS TABLE (
+    order_id BIGINT,
+    order_number VARCHAR(50),
+    customer_id BIGINT,
+    order_date TIMESTAMP,
+    order_status VARCHAR(20),
+    total_amount DECIMAL(18,2),
+    shipping_address VARCHAR(500),
+    billing_address VARCHAR(500),
+    payment_method VARCHAR(50),
+    created_date TIMESTAMP,
+    modified_date TIMESTAMP,
+    created_by VARCHAR(50),
+    modified_by VARCHAR(50),
+    company_name VARCHAR(200),
+    contact_name VARCHAR(100)
+) AS $$
 BEGIN
-    -- MSSQL-specific syntax
-    SET NOCOUNT ON;
-    
-    SELECT o.*, c.company_name, c.contact_name
+    RETURN QUERY
+    SELECT o.order_id, o.order_number, o.customer_id, o.order_date,
+           o.order_status, o.total_amount, o.shipping_address,
+           o.billing_address, o.payment_method, o.created_date,
+           o.modified_date, o.created_by, o.modified_by,
+           c.company_name, c.contact_name
     FROM sales_orders o
     INNER JOIN customers c ON o.customer_id = c.customer_id
-    WHERE o.customer_id = @customer_id
+    WHERE o.customer_id = p_customer_id
     ORDER BY o.order_date DESC;
-END
-GO
+END;
+$$ LANGUAGE plpgsql;
 
--- PORTABILITY BLOCKER: MSSQL-specific function
-CREATE FUNCTION dbo.fn_CalculateOrderTotal(@order_id BIGINT)
-RETURNS DECIMAL(18,2)
-AS
+-- PostgreSQL function to calculate order total
+CREATE OR REPLACE FUNCTION fn_calculate_order_total(p_order_id BIGINT)
+RETURNS DECIMAL(18,2) AS $$
+DECLARE
+    v_total DECIMAL(18,2);
 BEGIN
-    DECLARE @total DECIMAL(18,2);
-    
-    SELECT @total = SUM(line_total)
+    SELECT COALESCE(SUM(line_total), 0)
+    INTO v_total
     FROM order_items
-    WHERE order_id = @order_id;
-    
-    RETURN ISNULL(@total, 0);
-END
-GO
+    WHERE order_id = p_order_id;
 
--- PORTABILITY BLOCKER: MSSQL-specific trigger syntax
-CREATE TRIGGER trg_UpdateOrderTotal
-ON order_items
-AFTER INSERT, UPDATE, DELETE
-AS
+    RETURN v_total;
+END;
+$$ LANGUAGE plpgsql;
+
+-- PostgreSQL trigger function to update order total
+CREATE OR REPLACE FUNCTION trg_update_order_total()
+RETURNS TRIGGER AS $$
 BEGIN
-    -- MSSQL-specific syntax
-    SET NOCOUNT ON;
-    
-    -- Update order totals
-    UPDATE sales_orders
-    SET total_amount = (
-        SELECT SUM(line_total)
-        FROM order_items
-        WHERE order_id = sales_orders.order_id
-    ),
-    modified_date = GETDATE()
-    WHERE order_id IN (
-        SELECT DISTINCT order_id FROM inserted
-        UNION
-        SELECT DISTINCT order_id FROM deleted
-    );
-END
-GO
+    -- Update order totals for affected orders
+    IF (TG_OP = 'DELETE') THEN
+        UPDATE sales_orders
+        SET total_amount = (
+            SELECT COALESCE(SUM(line_total), 0)
+            FROM order_items
+            WHERE order_id = OLD.order_id
+        ),
+        modified_date = CURRENT_TIMESTAMP
+        WHERE order_id = OLD.order_id;
+        RETURN OLD;
+    ELSE
+        UPDATE sales_orders
+        SET total_amount = (
+            SELECT COALESCE(SUM(line_total), 0)
+            FROM order_items
+            WHERE order_id = NEW.order_id
+        ),
+        modified_date = CURRENT_TIMESTAMP
+        WHERE order_id = NEW.order_id;
+        RETURN NEW;
+    END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Create trigger
+CREATE TRIGGER trg_update_order_total
+AFTER INSERT OR UPDATE OR DELETE ON order_items
+FOR EACH ROW
+EXECUTE FUNCTION trg_update_order_total();
 
 -- CLOUD BLOCKER: Non-optimal indexing strategy
 -- Missing composite indexes for common queries
@@ -156,11 +172,9 @@ CREATE INDEX idx_orders_date ON sales_orders(order_date);
 -- SUSTAINABILITY: Missing indexes on foreign keys
 CREATE INDEX idx_items_order ON order_items(order_id);
 
--- PORTABILITY BLOCKER: MSSQL-specific view syntax
-GO
-CREATE VIEW vw_OrderSummary
-AS
-SELECT 
+-- PostgreSQL view
+CREATE OR REPLACE VIEW vw_order_summary AS
+SELECT
     o.order_id,
     o.order_number,
     o.order_date,
@@ -169,14 +183,12 @@ SELECT
     o.order_status,
     o.total_amount,
     COUNT(oi.item_id) as item_count,
-    -- MSSQL-specific CONVERT function
-    CONVERT(VARCHAR, o.order_date, 101) as formatted_date
+    TO_CHAR(o.order_date, 'MM/DD/YYYY') as formatted_date
 FROM sales_orders o
 INNER JOIN customers c ON o.customer_id = c.customer_id
 LEFT JOIN order_items oi ON o.order_id = oi.order_id
-GROUP BY o.order_id, o.order_number, o.order_date, 
+GROUP BY o.order_id, o.order_number, o.order_date,
          c.company_name, c.contact_name, o.order_status, o.total_amount;
-GO
 
 -- Sample Data Insertion
 INSERT INTO customers (customer_code, company_name, contact_name, email, phone, city, state, country)
@@ -195,18 +207,16 @@ VALUES
 
 -- SECURITY ISSUE: Sample admin user with weak password stored in plaintext
 CREATE TABLE users (
-    user_id INT IDENTITY(1,1) PRIMARY KEY,
+    user_id SERIAL PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
     password VARCHAR(100) NOT NULL, -- SECURITY: No hashing!
     role VARCHAR(20),
-    is_active BIT DEFAULT 1
+    is_active BOOLEAN DEFAULT true
 );
 
 -- SECURITY: Plaintext passwords!
 INSERT INTO users (username, password, role)
-VALUES 
+VALUES
     ('admin', 'admin123', 'ADMIN'),
     ('manager', 'manager123', 'MANAGER'),
     ('sales', 'sales123', 'SALES');
-
-GO

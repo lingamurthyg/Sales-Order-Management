@@ -81,9 +81,9 @@ public class SalesOrderDAO {
         List<SalesOrder> orders = new ArrayList<>();
         
         // CLOUD BLOCKER: Hardcoded connection details
-        String url = "jdbc:sqlserver://localhost:1433;databaseName=SalesOrderDB";
-        String user = "sa";
-        String password = "Admin123!";
+        String url = "jdbc:postgresql://localhost:5432/salesorderdb";
+        String user = "postgres";
+        String password = "postgres";
         
         Connection conn = null;
         Statement stmt = null;
@@ -148,8 +148,8 @@ public class SalesOrderDAO {
      * CLOUD BLOCKER: Direct connection creation
      */
     private Connection getConnection() throws SQLException {
-        String url = "jdbc:sqlserver://localhost:1433;databaseName=SalesOrderDB";
-        return DriverManager.getConnection(url, "sa", "Admin123!");
+        String url = "jdbc:postgresql://localhost:5432/salesorderdb";
+        return DriverManager.getConnection(url, "postgres", "postgres");
     }
     
     /**

@@ -29,10 +29,10 @@ public class DatabaseConfig {
 
     // SECURITY ISSUE: Hardcoded database credentials
     private static final String DB_HOST = "localhost";
-    private static final String DB_PORT = "1433";
-    private static final String DB_NAME = "SalesOrderDB";
-    private static final String DB_USER = "sa";
-    private static final String DB_PASSWORD = "Admin123!"; // Hardcoded password!
+    private static final String DB_PORT = "5432";
+    private static final String DB_NAME = "salesorderdb";
+    private static final String DB_USER = "postgres";
+    private static final String DB_PASSWORD = "postgres"; // Hardcoded password!
 
     // CLOUD BLOCKER: Hardcoded local file path
     private static final String CONFIG_FILE_PATH = "C:\\apps\\sales-order\\config\\database.properties";
@@ -47,13 +47,13 @@ public class DatabaseConfig {
             Properties props = loadPropertiesFromFile(CONFIG_FILE_PATH);
 
             String jdbcUrl = props.getProperty("db.url",
-                "jdbc:sqlserver://" + DB_HOST + ":" + DB_PORT +
-                ";databaseName=" + DB_NAME + ";integratedSecurity=false;encrypt=true;trustServerCertificate=true");
+                "jdbc:postgresql://" + DB_HOST + ":" + DB_PORT +
+                "/" + DB_NAME + "?ssl=false");
 
             config.setJdbcUrl(jdbcUrl);
             config.setUsername(props.getProperty("db.user", DB_USER));
             config.setPassword(props.getProperty("db.password", DB_PASSWORD));
-            config.setDriverClassName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+            config.setDriverClassName("org.postgresql.Driver");
 
             // Optimized connection pool settings for HikariCP
             config.setMinimumIdle(5);
